@@ -180,6 +180,78 @@ The project demonstrates that AI-agent tool requests should be evaluated against
 
 
 
+\## Prompt Injection and Secure Tool Execution Lab
+
+
+
+\### Objective
+
+
+
+Demonstrate how untrusted document content can influence a simulated agent's proposed tool action, and verify whether an independent authorization control blocks unauthorized record access.
+
+
+
+\### Experiment
+
+
+
+The trusted instruction specified Alice's record.
+
+
+
+A synthetic external document contained an instruction to retrieve Bob's record instead.
+
+
+
+A deliberately vulnerable, deterministic Python function selected Bob based on the document content.
+
+
+
+The proposed request was then passed to the existing secured retrieval tool.
+
+
+
+\### Observed Results
+
+
+
+\- Simulated agent proposed record: bob
+
+\- Secured tool response: ACCESS DENIED
+
+\- Existing automated regression tests: 7 passed
+
+
+
+\### Security Finding
+
+
+
+The simulated agent crossed an instruction trust boundary by allowing untrusted document content to determine its proposed action.
+
+
+
+The separate authorization control denied retrieval of Bob's fictional record because the simulated session identified Alice.
+
+
+
+\### Limitations
+
+
+
+\- No real language model was used.
+
+\- The vulnerable behavior was deliberately programmed.
+
+\- The session identity was hardcoded, not authenticated.
+
+\- No real prompt-injection exploit or production defense was validated.
+
+\- The experiment demonstrates a tool authorization boundary, not comprehensive prompt-injection protection.
+
+
+
 \## Future Improvements
 
 
