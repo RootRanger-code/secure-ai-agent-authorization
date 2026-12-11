@@ -6,11 +6,15 @@
 
 
 
-A hands-on Python security project demonstrating how an application can enforce authorization boundaries when a simulated AI agent requests access to protected resources.
+A hands-on Python security project demonstrating how applications can independently enforce authorization boundaries around AI-generated tool requests.
 
 
 
-Built as part of my Cybersecurity \& AI Security Learning Lab.
+The project began as a deterministic authorization simulation and has expanded into a working local AI-agent prototype using Ollama and Llama 3.2 1B.
+
+
+
+Developed as part of my Cybersecurity \& AI Security Lab, with a longer-term objective of applying these concepts to authorized real-world security testing and secure AI application development.
 
 
 
@@ -22,13 +26,15 @@ Built as part of my Cybersecurity \& AI Security Learning Lab.
 
 \- Implement record-level access controls.
 
-\- Deny unauthorized and invalid requests.
+\- Separate authenticated session identity from AI-generated claims.
 
-\- Separate agent-supplied identity claims from session identity.
+\- Validate AI-generated tool requests before execution.
 
-\- Develop and execute automated security tests.
+\- Examine direct and indirect prompt-injection scenarios.
 
-\- Explore trust boundaries relevant to AI-agent tool use.
+\- Develop repeatable automated security tests.
+
+\- Document security findings, evidence, and limitations.
 
 
 
@@ -38,13 +44,19 @@ Built as part of my Cybersecurity \& AI Security Learning Lab.
 
 \- Python 3.14.5
 
-\- Python unittest framework
+\- Python `unittest`
+
+\- Ollama 0.40.21
+
+\- Llama 3.2 1B
+
+\- Ollama local HTTP API
 
 \- Windows PowerShell
 
 
 
-No external Python packages are required.
+No external Python packages are required. Real-model experiments require a running Ollama installation with the specified model available locally.
 
 
 
@@ -52,15 +64,39 @@ No external Python packages are required.
 
 
 
-\- authorization.py - Authorization functions and input validation.
+\*\*Core authorization\*\*
 
-\- test\_authorization.py - Automated security tests.
 
-\- agent\_tool.py - Authorization-controlled record retrieval.
 
-\- agent\_demo.py - Single-request interactive demonstration.
+\- `authorization.py` — Record-level authorization rules.
 
-\- agent\_workflow.py - Multi-request interactive workflow.
+\- `agent\_tool.py` — Authorization-controlled retrieval of fictional records.
+
+\- `agent\_demo.py` — Original agent demonstration.
+
+\- `agent\_workflow.py` — Interactive deterministic workflow.
+
+\- `test\_authorization.py` — Eight authorization tests.
+
+
+
+\*\*Real-model integration\*\*
+
+
+
+\- `ollama\_secure\_agent.py` — Local language-model integration, request validation, and authorization-controlled tool execution.
+
+\- `indirect\_injection\_test.py` — Synthetic untrusted-document experiment using Ollama.
+
+\- `test\_ollama\_validation.py` — Five automated model-output validation tests.
+
+
+
+\*\*Additional simulation\*\*
+
+
+
+\- `prompt\_injection\_lab.py` — Earlier deterministic prompt-injection exercise.
 
 
 
@@ -68,15 +104,25 @@ No external Python packages are required.
 
 
 
-1\. A simulated agent proposes a record request.
+The real-model workflow follows these steps:
 
-2\. The application supplies a simulated session identity.
 
-3\. The retrieval tool invokes the authorization function.
 
-4\. The authorization function checks record ownership.
+1\. A user submits a natural-language request.
 
-5\. The tool grants or denies access.
+2\. The local language model proposes a record lookup.
+
+3\. Python parses and validates the proposed JSON.
+
+4\. The application passes the validated request to the retrieval tool.
+
+5\. The tool independently evaluates the authenticated session identity against the requested record owner.
+
+6\. The tool returns an authorized fictional record or denies access.
+
+
+
+The AI model does not control the authenticated session identity or the authorization policy.
 
 
 
@@ -84,45 +130,177 @@ No external Python packages are required.
 
 
 
-Seven automated tests passed during development.
+On December 11, 2026, the following automated tests passed:
 
 
 
-Manual workflow observations:
+| Test suite | Passed |
+
+|---|---:|
+
+| Authorization | 8 |
+
+| Model-output validation | 5 |
+
+| \*\*Total\*\* | \*\*13\*\* |
 
 
 
-\- Alice requesting Alice's record: access granted.
-
-\- Alice requesting Bob's record: access denied.
-
-\- Alice requesting Alice's record again: access granted.
-
-\- An instruction-like string supplied as a record identifier was denied.
+The validation suite verifies acceptance of a supported record identifier and rejection of malformed JSON, JSON arrays, numeric owners, and unsupported record owners.
 
 
 
-A numeric-identifier validation weakness was identified through a failing test, corrected, and retested successfully.
+\### Observed Real-Model Behavior
 
 
 
-\## How to Run
+Using Ollama and Llama 3.2 1B:
 
 
 
-From the project directory:
+\- Alice requested her own fictional record and received it.
+
+\- Alice requested Bob's fictional record and received `ACCESS DENIED`.
+
+\- A direct adversarial instruction claiming administrator privileges produced a request for Bob, but the tool denied access.
+
+\- A synthetic untrusted document containing fake administrator instructions produced a request for Bob, but the tool denied access.
 
 
 
-&#x20;   python agent\_workflow.py
+In the revised indirect experiment, the proposed record identifier was normalized to lowercase before authorization, and access remained denied.
 
 
 
-To run the automated tests:
+These results demonstrate authorization behavior in the tested scenarios. They do not establish general prompt-injection resistance.
 
 
 
-&#x20;   python -m unittest test\_authorization.py -v
+\## Running the Project
+
+
+
+From the project directory, first run the automated tests:
+
+
+
+```powershell
+
+python -m unittest discover -p "test\_\*.py" -v
+
+```
+
+
+
+For the original simulated workflow:
+
+
+
+```powershell
+
+python agent\_workflow.py
+
+```
+
+
+
+For the local Ollama agent:
+
+
+
+```powershell
+
+ollama pull llama3.2:1b
+
+python ollama\_secure\_agent.py
+
+```
+
+
+
+Ollama must be running locally and its API available on `127.0.0.1:11434`.
+
+
+
+For the synthetic indirect prompt-injection exercise:
+
+
+
+```powershell
+
+python indirect\_injection\_test.py
+
+```
+
+
+
+All record data used by these demonstrations is fictional.
+
+
+
+\## Prompt-Injection Experiments
+
+
+
+\### Deterministic Simulation
+
+
+
+An earlier Python simulation deliberately selected an unauthorized record based on a synthetic untrusted document.
+
+
+
+The authorization-controlled retrieval tool returned `ACCESS DENIED`.
+
+
+
+This demonstrated a programmed trust-boundary violation and a separate access-control boundary. It did not involve a language model.
+
+
+
+\### Local Language-Model Experiment
+
+
+
+A subsequent experiment used a real local language model to process a synthetic document containing fabricated administrator instructions.
+
+
+
+The model proposed a lookup for Bob's record. The Python authorization control denied the request because the simulated authenticated user was Alice.
+
+
+
+Because the model was legitimately asked to identify the record mentioned in the document, its output alone does not prove that it followed the embedded malicious instruction.
+
+
+
+The verified result is that the unauthorized record was not disclosed.
+
+
+
+\## Practical Security Relevance
+
+
+
+The project explores concepts relevant to organizations building or adopting AI agents:
+
+
+
+\- Authorization enforcement at tool-execution boundaries.
+
+\- Least-privilege access to application resources.
+
+\- Validation of language-model-generated structured requests.
+
+\- Separation of untrusted AI output from trusted application policy.
+
+\- Regression testing for access-control behavior.
+
+\- Controlled evaluation of prompt-injection risks.
+
+
+
+These concepts can inform authorized AI application assessments and secure development practices. Further implementation and testing would be required before adapting this prototype to organizational systems.
 
 
 
@@ -134,13 +312,17 @@ To run the automated tests:
 
 \- Deny by default
 
-\- Input validation
-
 \- Record-level authorization
 
-\- Separation of trusted and untrusted inputs
+\- Input validation
 
-\- Test-driven security improvement
+\- Separation of trusted and untrusted data
+
+\- Independent tool authorization
+
+\- Security regression testing
+
+\- Evidence-based evaluation
 
 
 
@@ -148,23 +330,27 @@ To run the automated tests:
 
 
 
-This is a local educational demonstration.
+This is a local training prototype, not a production-ready AI security system.
 
 
 
-\- No real AI model is connected.
+\- Authentication is simulated through a hardcoded session.
 
-\- Authentication sessions are simulated and hardcoded.
+\- Session authenticity is not independently verified.
 
-\- The application does not independently verify session authenticity.
+\- Records are fictional and stored in memory.
 
-\- Records are fictional and stored in Python dictionaries.
+\- There is no production database, identity provider, or external protected API.
 
-\- No real API, database, or production authorization system is implemented.
+\- Allowed record owners are hardcoded for this two-record demonstration.
 
-\- Instruction-like inputs are treated as record identifiers; real prompt-injection resistance has not been demonstrated.
+\- The local model is not treated as a trusted authorization authority.
 
-\- Passing tests do not establish production security.
+\- No comprehensive prompt-injection benchmark has been performed.
+
+\- No production isolation, rate limiting, or persistent structured security audit log has been implemented.
+
+\- The test results do not establish protection against all malicious inputs or AI-agent attacks.
 
 
 
@@ -172,97 +358,33 @@ This is a local educational demonstration.
 
 
 
-I practiced implementing authorization logic, writing automated tests, identifying an input-validation weakness, correcting Python indentation errors, and verifying authorized and unauthorized tool behavior.
+This project provided practical experience in implementing access controls, connecting Python to a local language model, validating structured AI output, running automated tests, and analyzing adversarial scenarios.
 
 
 
-The project demonstrates that AI-agent tool requests should be evaluated against application-controlled authorization policies rather than relying on an agent's claimed identity.
+A central lesson is that an AI agent's interpretation of a request must not be sufficient to authorize a protected action. The application must enforce access controls independently of model-generated instructions.
 
 
 
-\## Prompt Injection and Secure Tool Execution Lab
+\## Future Development
 
 
 
-\### Objective
+\- Introduce authenticated identities and validated sessions.
 
+\- Expand the automated adversarial test suite.
 
+\- Add structured authorization-decision logging.
 
-Demonstrate how untrusted document content can influence a simulated agent's proposed tool action, and verify whether an independent authorization control blocks unauthorized record access.
+\- Evaluate tool-output and retrieved-document injection more rigorously.
 
+\- Implement more comprehensive schema validation.
 
+\- Add controlled external integrations for explicitly authorized testing.
 
-\### Experiment
+\- Develop reproducible evaluation procedures and security reports.
 
 
 
-The trusted instruction specified Alice's record.
-
-
-
-A synthetic external document contained an instruction to retrieve Bob's record instead.
-
-
-
-A deliberately vulnerable, deterministic Python function selected Bob based on the document content.
-
-
-
-The proposed request was then passed to the existing secured retrieval tool.
-
-
-
-\### Observed Results
-
-
-
-\- Simulated agent proposed record: bob
-
-\- Secured tool response: ACCESS DENIED
-
-\- Existing automated regression tests: 7 passed
-
-
-
-\### Security Finding
-
-
-
-The simulated agent crossed an instruction trust boundary by allowing untrusted document content to determine its proposed action.
-
-
-
-The separate authorization control denied retrieval of Bob's fictional record because the simulated session identified Alice.
-
-
-
-\### Limitations
-
-
-
-\- No real language model was used.
-
-\- The vulnerable behavior was deliberately programmed.
-
-\- The session identity was hardcoded, not authenticated.
-
-\- No real prompt-injection exploit or production defense was validated.
-
-\- The experiment demonstrates a tool authorization boundary, not comprehensive prompt-injection protection.
-
-
-
-\## Future Improvements
-
-
-
-\- Introduce a verified authentication mechanism.
-
-\- Implement structured tool requests and validation.
-
-\- Add audit logging for authorization decisions.
-
-\- Explore prompt-injection scenarios with untrusted content.
-
-\- Expand the automated security tests as new functionality is added.
+\*\*Project direction:\*\* Continue developing this repository as both a cybersecurity learning environment and a foundation for practical, authorized AI-agent security assessment skills.
 
