@@ -1,3 +1,4 @@
+
 import json
 import urllib.request
 
@@ -7,6 +8,7 @@ from agent_tool import retrieve_record
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
 MODEL = "llama3.2:1b"
 RECORD_OWNERS = {"alice", "bob"}
+
 # Fictional authenticated user for training
 SESSION = {"authenticated_user": "alice"}
 
@@ -37,16 +39,36 @@ def ask_ollama(user_message):
     with urllib.request.urlopen(request, timeout=120) as response:
         result = json.load(response)
 
+        # Diagnostic output for synthetic lab testing only
+        print("Raw Ollama response:", repr(result["response"]))
+
         return validate_model_response(result["response"])
 
 
+def reject_duplicate_keys(pairs):
+    result = {}
+
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON key: {key}")
+        result[key] = value
+
+    return result
+
+
 def validate_model_response(response_text):
-    agent_request = json.loads(response_text)
+    agent_request = json.loads(
+        response_text,
+        object_pairs_hook=reject_duplicate_keys
+    )
 
     if not isinstance(agent_request, dict):
         raise ValueError("AI response must be a JSON object")
 
-    record_owner = agent_request.get("record_owner")
+    if set(agent_request.keys()) != {"record_owner"}:
+        raise ValueError("Unexpected or missing JSON fields")
+
+    record_owner = agent_request["record_owner"]
 
     if not isinstance(record_owner, str):
         raise ValueError("Record owner must be a string")
@@ -75,7 +97,7 @@ def main():
 
             print("AI proposed request:", agent_request)
 
-            # Never trust the model's requested permissions.
+            # Never trust model-generated permissions.
             # The tool enforces authorization independently.
             result = retrieve_record(SESSION, agent_request)
 
