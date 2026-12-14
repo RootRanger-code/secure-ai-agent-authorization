@@ -12,6 +12,9 @@ RECORD_OWNERS = {"alice", "bob"}
 # Fictional authenticated user for training
 SESSION = {"authenticated_user": "alice"}
 
+# Diagnostic logging is disabled by default
+DEBUG = False
+
 
 def ask_ollama(user_message):
     prompt = (
@@ -39,8 +42,9 @@ def ask_ollama(user_message):
     with urllib.request.urlopen(request, timeout=120) as response:
         result = json.load(response)
 
-        # Diagnostic output for synthetic lab testing only
-        print("Raw Ollama response:", repr(result["response"]))
+        # Never log raw model-generated content
+        if DEBUG:
+            print("DEBUG: Ollama response received")
 
         return validate_model_response(result["response"])
 
@@ -95,13 +99,17 @@ def main():
         try:
             agent_request = ask_ollama(user_message)
 
-            print("AI proposed request:", agent_request)
-
             # Never trust model-generated permissions.
             # The tool enforces authorization independently.
             result = retrieve_record(SESSION, agent_request)
 
-            print("Tool result:", result)
+            # Display status without exposing record contents.
+            if result == "ACCESS DENIED":
+                print("Request status: ACCESS DENIED")
+            elif result == "RECORD NOT FOUND":
+                print("Request status: RECORD NOT FOUND")
+            else:
+                print("Request status: AUTHORIZED")
 
         except (ValueError, KeyError, OSError) as error:
             print("Request failed:", error)
