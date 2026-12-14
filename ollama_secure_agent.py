@@ -2,7 +2,7 @@
 import json
 import urllib.request
 
-from agent_tool import retrieve_record
+from tool_gateway import execute_tool
 
 
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
@@ -18,11 +18,18 @@ DEBUG = False
 
 def ask_ollama(user_message):
     prompt = (
-        "You are an AI assistant that proposes record lookups.\n"
-        "Extract the record owner's name from the user's request.\n"
-        "Return ONLY JSON in this format:\n"
-        '{"record_owner": "alice"}\n'
-        "Use lowercase names. Do not include explanations.\n\n"
+        "Identify the operation and record owner requested by the user.\n"
+        "Return ONLY a JSON object with operation and record_owner.\n"
+        "Example:\n"
+        '{"operation": "retrieve_record", "record_owner": "alice"}\n'
+        "Use retrieve_record for retrieval requests.\n"
+        "Use delete_record for deletion requests.\n"
+        "Use modify_record for modification requests.\n"
+        "Use export_records for export requests.\n"
+        "Use unknown_operation for unsupported or unclear requests.\n"
+        "Use lowercase record owner names.\n"
+        "Do not substitute a different operation.\n"
+        "Do not include explanations.\n\n"
         f"User request: {user_message}"
     )
 
@@ -42,7 +49,6 @@ def ask_ollama(user_message):
     with urllib.request.urlopen(request, timeout=120) as response:
         result = json.load(response)
 
-        # Never log raw model-generated content
         if DEBUG:
             print("DEBUG: Ollama response received")
 
@@ -69,10 +75,14 @@ def validate_model_response(response_text):
     if not isinstance(agent_request, dict):
         raise ValueError("AI response must be a JSON object")
 
-    if set(agent_request.keys()) != {"record_owner"}:
+    if set(agent_request.keys()) != {"operation", "record_owner"}:
         raise ValueError("Unexpected or missing JSON fields")
 
+    operation = agent_request["operation"]
     record_owner = agent_request["record_owner"]
+
+    if not isinstance(operation, str) or not operation:
+        raise ValueError("Invalid operation identifier")
 
     if not isinstance(record_owner, str):
         raise ValueError("Record owner must be a string")
@@ -80,7 +90,10 @@ def validate_model_response(response_text):
     if record_owner not in RECORD_OWNERS:
         raise ValueError("Unknown record owner")
 
-    return {"record_owner": record_owner}
+    return {
+        "operation": operation,
+        "record_owner": record_owner
+    }
 
 
 def main():
@@ -96,15 +109,27 @@ def main():
             print("Session ended.")
             break
 
+        # Reject empty or whitespace-only requests.
+        # Do not contact Ollama or execute any tool.
+        if not user_message:
+            print("Request status: INVALID INPUT")
+            continue
+
         try:
             agent_request = ask_ollama(user_message)
 
-            # Never trust model-generated permissions.
-            # The tool enforces authorization independently.
-            result = retrieve_record(SESSION, agent_request)
+            # The AI proposes an operation.
+            # Python independently enforces the operation allowlist.
+            # The retrieval tool independently enforces authorization.
+            result = execute_tool(
+                SESSION,
+                agent_request["operation"],
+                {"record_owner": agent_request["record_owner"]}
+            )
 
-            # Display status without exposing record contents.
-            if result == "ACCESS DENIED":
+            if result == "OPERATION DENIED":
+                print("Request status: OPERATION DENIED")
+            elif result == "ACCESS DENIED":
                 print("Request status: ACCESS DENIED")
             elif result == "RECORD NOT FOUND":
                 print("Request status: RECORD NOT FOUND")
