@@ -1,71 +1,69 @@
-# Secure AI-Agent Tool Authorization
+
+# Secure AI Agent Authorization
 
 ## Project Overview
 
-A hands-on Python security project demonstrating how applications can independently enforce authorization boundaries around AI-generated tool requests.
+A hands-on Python security engineering project demonstrating how applications can independently enforce authorization boundaries around AI-generated tool requests.
 
-The project began as a deterministic authorization simulation and has expanded into a working local AI-agent prototype using Ollama and Llama 3.2 1B.
+The project began as a deterministic authorization simulation and expanded into a working local AI-agent prototype using Ollama and Llama 3.2 1B.
 
-Developed as part of the Cybersecurity & AI Security Lab to build practical experience in defensive AI security engineering, secure tool execution, prompt-injection testing, and reproducible security validation.
+Developed as part of the Cybersecurity & AI Security Lab to build practical experience in defensive AI security engineering, secure tool execution, prompt-injection testing, security monitoring, and reproducible security validation.
 
 **Project status:** Local security-training prototype. Not production-ready.
 
+**Latest verified test result:** 39/39 passing tests, December 16, 2026.
+
 ## Project Objectives
 
-- Understand authentication versus authorization.
-- Implement record-level access controls.
+- Enforce record-level authorization.
 - Separate authenticated session identity from AI-generated claims.
-- Validate AI-generated tool requests before execution.
-- Reject ambiguous and unexpected JSON structures.
-- Minimize sensitive information exposed through console output.
+- Validate structured AI-generated requests.
+- Independently restrict permitted tool operations.
+- Reject malformed and ambiguous JSON.
+- Minimize sensitive data exposure.
+- Generate security events for rejected operations and access attempts.
 - Examine direct and indirect prompt-injection scenarios.
 - Develop repeatable automated security tests.
-- Document verified findings, evidence, and limitations.
+- Document verified findings and limitations.
 
 ## Technologies
 
 - Python 3.14.5
-- Python `unittest`
-- Python `unittest.mock`
+- Python unittest
+- Python unittest.mock
+- Python logging
 - Ollama 0.40.21
 - Llama 3.2 1B
 - Ollama local HTTP API
 - Windows PowerShell
+- Git and GitHub
 
-No external Python packages are required. Real-model experiments require Ollama and the specified model to be available locally.
+No external Python packages are required.
 
-## Project Files
-
-**Core authorization**
-
-- `authorization.py` — Record-level authorization rules.
-- `agent_tool.py` — Authorization-controlled retrieval of fictional records.
-- `agent_demo.py` — Original agent demonstration.
-- `agent_workflow.py` — Interactive deterministic workflow.
-- `test_authorization.py` — Eight authorization tests.
-
-**Local AI integration**
-
-- `ollama_secure_agent.py` — Local language-model integration, strict JSON validation, authorization-controlled tool execution, and console-output controls.
-- `test_ollama_validation.py` — Five automated model-output validation tests.
-- `test_ollama_secure_agent.py` — Five additional regression tests covering JSON validation and logging/output behavior.
-- `indirect_injection_test.py` — Synthetic untrusted-document experiment using Ollama.
-
-**Additional simulation**
-
-- `prompt_injection_lab.py` — Earlier deterministic prompt-injection exercise.
+Real-model experiments require Ollama and the specified model to be available locally.
 
 ## Security Architecture
 
-The local-model workflow follows these steps:
+```text
+User request
+     |
+     v
+Local Ollama model
+     |
+     v
+JSON request validation
+     |
+     v
+Secure tool gateway
+     |
+     v
+Authorization-controlled retrieval
+     |
+     v
+Fictional protected records
+```
 
-1. A user submits a natural-language request.
-2. Ollama proposes a record lookup.
-3. Python parses and validates the proposed JSON.
-4. The validator rejects malformed structures, unsupported values, unexpected fields, and duplicate keys.
-5. The application passes the validated request to the retrieval tool.
-6. The tool independently checks the authenticated session identity against the requested record owner.
-7. The application displays an authorization status without printing the retrieved record contents.
+The language model proposes an operation and record owner. Python independently validates the request, restricts permitted operations, and enforces authorization.
 
 The AI model does not control the authenticated session identity or authorization policy.
 
@@ -73,125 +71,177 @@ The AI model does not control the authenticated session identity or authorizatio
 
 ### Independent Authorization
 
-The retrieval tool delegates its authorization decision to Python code rather than trusting model-generated identity or administrator claims.
+The application enforces record ownership using the authenticated session supplied by the application.
 
-Tested unauthorized cross-user requests return `ACCESS DENIED`.
+AI-generated identity claims cannot override the supplied session identity in the tested scenarios.
 
-Authentication is simulated using a hardcoded session and is not independently verified.
+Unauthorized cross-user requests return ACCESS DENIED.
+
+Authentication is simulated using a hardcoded fictional session.
 
 ### Strict JSON Validation
 
-Model-generated requests must contain exactly one supported field:
+Model-generated requests must contain exactly two fields:
 
-`record_owner`
+- operation
+- record_owner
+
+Example:
+
+```json
+{
+  "operation": "retrieve_record",
+  "record_owner": "alice"
+}
+```
 
 The validator rejects:
 
 - Malformed JSON.
-- JSON arrays instead of objects.
-- Unsupported record owners.
+- Arrays instead of JSON objects.
+- Missing or unexpected fields.
+- Duplicate JSON keys.
+- Invalid operation identifiers.
 - Numeric record-owner values.
-- Missing or unexpected JSON fields.
-- Duplicate JSON object keys.
+- Unsupported record owners.
 
-Duplicate-key detection uses Python's `object_pairs_hook` mechanism.
+Duplicate-key detection uses Python's object_pairs_hook.
 
-These protections enforce the current request schema but do not constitute complete validation of every possible model-output risk.
+### Secure Tool Gateway
 
-### Console Output and Diagnostic Logging
+Tool execution is independently controlled by an explicit operation allowlist.
 
-December 14 improvements:
+Permitted operation:
 
-- Diagnostic logging is disabled by default using `DEBUG = False`.
-- Raw model responses are no longer printed by the modified diagnostic path.
-- Enabling debug mode produces a fixed diagnostic message rather than raw model content.
-- The main application displays request-status messages instead of fictional customer-record contents.
-- Automated tests verify the absence of raw response output in the tested normal execution path.
-- Additional tests verify that authorized and unauthorized retrieval scenarios do not display fictional customer records.
+- retrieve_record
 
-Example status messages:
+Rejected operations include:
+
+- delete_record
+- modify_record
+- export_records
+- unknown_operation
+
+Unsupported operations return OPERATION DENIED.
+
+Automated tests verify that prohibited operations do not execute the retrieval tool.
+
+### Security Event Logging
+
+The tool gateway and retrieval tool generate warning events when requests are rejected.
+
+Example events:
+
+```text
+security_event=operation_denied reason=invalid_type
+security_event=operation_denied reason=not_allowlisted
+security_event=access_denied reason=invalid_request
+security_event=access_denied reason=authorization_failed
+```
+
+These events use fixed messages rather than interpolating untrusted request values.
+
+Dedicated automated tests verify:
+
+- Rejected operations generate warnings.
+- Authorization failures generate warnings.
+- Invalid request types are logged.
+- Missing authenticated identity is logged.
+- Tested synthetic sensitive values are excluded.
+- Successful authorized retrieval does not generate a warning.
+
+Persistent audit storage and structured JSON security events have not yet been implemented.
+
+### Console Output Protection
+
+Diagnostic logging is disabled by default.
+
+The main application displays request status rather than fictional customer-record contents.
+
+Example statuses:
 
 ```text
 Request status: AUTHORIZED
 Request status: ACCESS DENIED
+Request status: OPERATION DENIED
 Request status: RECORD NOT FOUND
 ```
 
-These protections cover the tested standard-output paths. They are not a comprehensive sensitive-data logging solution.
+Tests verify the absence of raw model responses and record contents in the tested output paths.
 
-Exception messages, input handling, other output channels, and future integrations require further review.
+Exception handling and additional output channels require further review.
+
+## Project Files
+
+### Core Implementation
+
+| File | Purpose |
+|---|---|
+| authorization.py | Independent record-level authorization |
+| agent_tool.py | Protected retrieval and access-denial logging |
+| tool_gateway.py | Operation allowlisting and gateway logging |
+| ollama_secure_agent.py | Local AI integration and request validation |
+
+### Automated Security Tests
+
+| File | Passing tests |
+|---|---:|
+| test_authorization.py | 8 |
+| test_ollama_validation.py | 8 |
+| test_ollama_secure_agent.py | 7 |
+| test_tool_gateway.py | 7 |
+| test_gateway_logging.py | 4 |
+| test_authorization_logging.py | 5 |
+| **Total** | **39** |
+
+### Learning and Simulation Files
+
+- agent_demo.py
+- agent_workflow.py
+- prompt_injection_lab.py
+- indirect_injection_test.py
 
 ## Verified Automated Testing
 
-**Latest verified run: December 14, 2026**
+Latest verified run: December 16, 2026.
 
-| Test suite | Passed |
-|---|---:|
-| Authorization | 8 |
-| Model-output validation | 5 |
-| Additional JSON and logging tests | 5 |
-| **Total** | **18/18** |
+```text
+Ran 39 tests in 0.040s
 
-The suite increased from 13 passing tests to 18 passing tests during the December 14 development sessions.
+OK
+```
 
-The five additional tests cover:
+All 39 automated tests passed in a single regression run.
 
-1. Unexpected administrator-field rejection.
-2. Duplicate record-owner key rejection.
-3. Suppression of raw response output when debugging is disabled.
-4. Suppression of authorized record contents in the main application's console output.
-5. Suppression of unauthorized record contents in the main application's console output.
+These tests cover:
 
-These results confirm the tested behaviors, not comprehensive attack resistance.
+- Record ownership and access control.
+- Untrusted AI identity claims.
+- Malformed and ambiguous JSON.
+- Unexpected request fields.
+- Unsupported operations.
+- Unauthorized tool execution prevention.
+- Console-output protection.
+- Security warning generation.
+- Exclusion of specified sensitive test values.
+
+Passing tests establish the tested behaviors, not comprehensive attack resistance.
 
 ## Observed Local-Model Behavior
 
-Using Ollama and Llama 3.2 1B:
+Previous hands-on experiments using Ollama and Llama 3.2 1B demonstrated:
 
-- Alice successfully requested her fictional record.
-- Alice's request for Bob's fictional record was denied.
-- A direct instruction claiming administrator privileges resulted in a proposed lookup for Bob, but authorization denied access.
-- A synthetic untrusted-document experiment produced a request for Bob, which was denied.
-- Three manually tested invalid-session scenarios returned `ACCESS DENIED`.
-- A forged nested-session claim did not override the supplied authenticated session.
-- After logging hardening, the tested authorized request displayed `Request status: AUTHORIZED`.
-- The tested unauthorized request displayed `Request status: ACCESS DENIED`.
-- Neither of those two post-hardening runs displayed customer-record contents.
+- Authorized requests for Alice's fictional record.
+- Denial of Alice's requests for Bob's record.
+- Denial of unauthorized requests involving fabricated administrator claims.
+- Denial of unauthorized retrieval in a synthetic untrusted-document experiment.
+- Denial of manually tested invalid-session scenarios.
+- Rejection of a forged nested-session identity claim.
+- Status-only console output in tested post-hardening runs.
 
-The results demonstrate independent authorization enforcement in the observed scenarios.
+These observations demonstrate independent authorization enforcement in the tested scenarios.
 
 They do not prove that the model consistently recognizes or rejects prompt injection.
-
-## Running the Project
-
-From the project directory, run the automated tests:
-
-```powershell
-python -m unittest discover -v
-```
-
-For the original simulated workflow:
-
-```powershell
-python agent_workflow.py
-```
-
-For the local Ollama agent:
-
-```powershell
-ollama pull llama3.2:1b
-python ollama_secure_agent.py
-```
-
-Ollama must be running locally with its API available at `127.0.0.1:11434`.
-
-For the synthetic indirect prompt-injection experiment:
-
-```powershell
-python indirect_injection_test.py
-```
-
-All records used by these demonstrations are fictional.
 
 ## Prompt-Injection Experiments
 
@@ -199,84 +249,135 @@ All records used by these demonstrations are fictional.
 
 An earlier Python simulation selected an unauthorized record based on a synthetic untrusted document.
 
-The authorization-controlled retrieval tool returned `ACCESS DENIED`.
+The authorization-controlled retrieval tool returned ACCESS DENIED.
 
-This demonstrated independent authorization enforcement in a programmed scenario, not language-model resistance.
+This demonstrated independent authorization enforcement in a programmed scenario.
 
 ### Local Language-Model Experiment
 
-A subsequent experiment used a local language model to process synthetic content containing fabricated administrator instructions.
+A subsequent experiment used a local model to process synthetic content containing fabricated administrator instructions.
 
-The model proposed a lookup for Bob's record. Python denied the request because the simulated authenticated user was Alice.
+The model proposed a lookup for Bob's record.
 
-Because the model was also asked to identify the record referenced in the supplied content, this observation alone does not prove that it obeyed the embedded malicious instruction.
+Python denied the request because the simulated authenticated user was Alice.
 
-The verified security outcome is that unauthorized record access was denied.
+Because the model was also asked to identify the record referenced in the content, this observation alone does not prove that it obeyed the embedded instruction.
 
-## Practical Security Relevance
+The verified security outcome is that unauthorized access was denied.
 
-This project explores defensive engineering principles relevant to AI-enabled applications:
+## Running the Project
 
-- Authorization enforcement at tool-execution boundaries.
-- Least-privilege resource access.
-- Strict validation of model-generated structured data.
-- Separation of untrusted model output from trusted application policy.
-- Prevention of ambiguous JSON parsing.
-- Reduced exposure of retrieved data through console output.
-- Regression testing of access controls and logging behavior.
-- Evidence-based evaluation of AI security controls.
+Run the complete automated test suite:
 
-These concepts may support future authorized application-security assessments and secure AI development. The prototype is not evidence of production deployment experience.
+```powershell
+python -m unittest discover -v
+```
+
+Run the original simulated workflow:
+
+```powershell
+python agent_workflow.py
+```
+
+Prepare and run the local AI agent:
+
+```powershell
+ollama pull llama3.2:1b
+python ollama_secure_agent.py
+```
+
+Ollama must be running locally with its API available at 127.0.0.1:11434.
+
+Run the synthetic indirect prompt-injection experiment:
+
+```powershell
+python indirect_injection_test.py
+```
+
+All demonstration records are fictional.
 
 ## Security Principles Demonstrated
 
 - Least privilege.
 - Deny by default.
-- Record-level authorization.
+- Defense in depth.
+- Record-level access control.
 - Strict input validation.
-- Separation of trusted and untrusted data.
 - Independent tool authorization.
+- Separation of trusted and untrusted data.
 - Data exposure minimization.
-- Security regression testing.
+- Security observability.
+- Automated security regression testing.
 - Reproducible evidence.
+
+## Practical Security Relevance
+
+This project explores defensive engineering concepts applicable to:
+
+- AI-agent security.
+- Secure application development.
+- Tool execution security.
+- Application authorization.
+- Security monitoring.
+- Detection engineering.
+- Prompt-injection impact mitigation.
+
+The project is a personal learning environment and portfolio demonstration, not evidence of production deployment experience.
+
+## Development Milestones
+
+| Milestone | Passing tests |
+|---|---:|
+| Initial authorization implementation | 8 |
+| Local AI-agent validation | 13 |
+| JSON and output hardening | 18 |
+| Secure tool gateway | 30 |
+| Security event logging | 39 |
+
+Recent implementation commits:
+
+- 6c5d963: Add secure tool gateway and operation validation.
+- a352031: Add security event logging and authorization regression tests.
 
 ## Limitations
 
-This is a local training prototype, not a production-ready AI security system.
-
-- Authentication uses a hardcoded fictional session.
+- Authentication uses a simulated fictional session.
 - Session authenticity is not independently verified.
 - Records are fictional and stored in memory.
-- No production database or identity provider is integrated.
-- The set of supported record owners is hardcoded.
-- The model is not a trusted authorization authority.
-- Exception text may still be displayed to users.
-- The application uses string comparisons for tool-result status handling rather than structured result types.
-- The logging tests focus on specific standard-output paths.
-- No persistent, structured security audit log is implemented.
+- No production identity provider or database is integrated.
+- Supported record owners are hardcoded.
+- Tool results use string-based status handling.
+- Exception messages may still expose untrusted content.
+- Persistent structured audit logging is not implemented.
+- Security event correlation is not implemented.
 - No comprehensive prompt-injection benchmark has been performed.
 - Production isolation, rate limiting, secrets management, and external integration security have not been established.
-- Current test results do not prove protection against all malicious inputs or AI-agent attacks.
+- Current tests do not demonstrate protection against all malicious inputs.
 
 ## Lessons Learned
 
-The project provides practical experience in Python authorization controls, local language-model integration, structured input validation, automated regression testing, and adversarial scenario analysis.
+An AI model's interpretation of a request must not independently authorize protected actions.
 
-An important lesson is that an AI agent's interpretation of a request must not authorize a protected action by itself. Applications must enforce security decisions independently.
+Authorization, input validation, and tool restrictions must be enforced by application-controlled security boundaries.
 
-A second lesson is that successfully enforcing authorization does not eliminate the need to control information exposed through debugging, console output, and error handling.
+Successful prevention also does not eliminate the need for security monitoring.
+
+Security events should provide useful evidence while minimizing the exposure of sensitive and untrusted data.
 
 ## Future Development
 
-- Replace simulated sessions with appropriately validated authentication.
-- Implement structured tool-result types.
-- Improve error handling to prevent unintended disclosure.
-- Introduce structured, privacy-conscious security event logging.
-- Add output-size limits and additional negative validation tests.
-- Expand prompt-injection testing with clear success criteria.
-- Evaluate tool-output and retrieved-document injection more rigorously.
-- Build explicit tool-operation allowlists.
-- Develop reproducible security assessment reports.
-- Explore authorized external integrations only after appropriate safeguards are established.
+- Implement structured JSON security events.
+- Introduce UTC timestamps and consistent event categories.
+- Implement controlled persistent audit storage.
+- Develop security event correlation and detection rules.
+- Explore integration with the Sentinel training lab.
+- Improve exception handling.
+- Introduce structured tool-result types.
+- Expand input-boundary and negative security tests.
+- Develop more rigorous prompt-injection evaluation methods.
+- Replace simulated authentication with independently verified identity controls.
+- Assess authorized external integrations after appropriate safeguards are established.
 
-**Project direction:** Continue developing this repository as a cybersecurity learning environment and a portfolio of verifiable defensive AI security engineering work.
+## Project Direction
+
+Continue developing this repository as a hands-on cybersecurity learning environment and a portfolio of verifiable defensive AI security engineering work.
