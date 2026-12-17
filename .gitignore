@@ -15,3 +15,6 @@ venv/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Local security audit logs
+/audit_logs/

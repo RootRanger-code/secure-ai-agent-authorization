@@ -1,7 +1,7 @@
-
 import logging
 
 from agent_tool import retrieve_record
+from security_events import log_security_event
 
 
 LOGGER = logging.getLogger(__name__)
@@ -12,15 +12,21 @@ ALLOWED_OPERATIONS = frozenset({"retrieve_record"})
 def execute_tool(session, operation, agent_request):
     # Reject invalid operation types.
     if not isinstance(operation, str):
-        LOGGER.warning(
-            "security_event=operation_denied reason=invalid_type"
+        log_security_event(
+            LOGGER,
+            "operation_denied",
+            "invalid_type",
+            "tool_gateway"
         )
         return "OPERATION DENIED"
 
     # Reject operations outside the allowlist.
     if operation not in ALLOWED_OPERATIONS:
-        LOGGER.warning(
-            "security_event=operation_denied reason=not_allowlisted"
+        log_security_event(
+            LOGGER,
+            "operation_denied",
+            "not_allowlisted",
+            "tool_gateway"
         )
         return "OPERATION DENIED"
 
@@ -29,7 +35,10 @@ def execute_tool(session, operation, agent_request):
         return retrieve_record(session, agent_request)
 
     # Fail closed.
-    LOGGER.warning(
-        "security_event=operation_denied reason=unsupported_operation"
+    log_security_event(
+        LOGGER,
+        "operation_denied",
+        "unsupported_operation",
+        "tool_gateway"
     )
     return "OPERATION DENIED"

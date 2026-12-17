@@ -1,7 +1,7 @@
-
 import logging
 
 from authorization import authorize_agent_request
+from security_events import log_security_event
 
 
 LOGGER = logging.getLogger(__name__)
@@ -15,8 +15,11 @@ RECORDS = {
 
 def retrieve_record(session, agent_request):
     if not isinstance(agent_request, dict):
-        LOGGER.warning(
-            "security_event=access_denied reason=invalid_request"
+        log_security_event(
+            LOGGER,
+            "access_denied",
+            "invalid_request",
+            "agent_tool"
         )
         return "ACCESS DENIED"
 
@@ -25,8 +28,11 @@ def retrieve_record(session, agent_request):
     if not authorize_agent_request(
         session, agent_request, requested_user
     ):
-        LOGGER.warning(
-            "security_event=access_denied reason=authorization_failed"
+        log_security_event(
+            LOGGER,
+            "access_denied",
+            "authorization_failed",
+            "agent_tool"
         )
         return "ACCESS DENIED"
 

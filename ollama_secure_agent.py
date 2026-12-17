@@ -1,8 +1,8 @@
-
 import json
 import urllib.request
 
 from tool_gateway import execute_tool
+from audit_storage import AuditStorageError, audit_logging
 
 
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
@@ -110,7 +110,6 @@ def main():
             break
 
         # Reject empty or whitespace-only requests.
-        # Do not contact Ollama or execute any tool.
         if not user_message:
             print("Request status: INVALID INPUT")
             continue
@@ -118,9 +117,6 @@ def main():
         try:
             agent_request = ask_ollama(user_message)
 
-            # The AI proposes an operation.
-            # Python independently enforces the operation allowlist.
-            # The retrieval tool independently enforces authorization.
             result = execute_tool(
                 SESSION,
                 agent_request["operation"],
@@ -136,11 +132,30 @@ def main():
             else:
                 print("Request status: AUTHORIZED")
 
-        except (ValueError, KeyError, OSError) as error:
-            print("Request failed:", error)
+        except AuditStorageError:
+            raise
+
+        except (ValueError, KeyError):
+            print("Request failed: INVALID REQUEST OR RESPONSE")
+
+        except OSError:
+            print("Request failed: SERVICE OR I/O ERROR")
 
         print()
 
 
+def run_cli():
+    try:
+        with audit_logging():
+            print("Security audit logging: ENABLED")
+            main()
+
+    except AuditStorageError:
+        print("Security audit failure. Session terminated.")
+        return 1
+
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_cli())
