@@ -10,9 +10,9 @@ Developed as part of the Cybersecurity & AI Security Lab to build practical expe
 
 **Project status:** Local security-training prototype. Not production-ready.
 
-**Latest verified automated test result:** 61/61 passing tests, December 17, 2026.
+**Latest verified automated test result:** 79/79 passing tests, December 18, 2026.
 
-**Latest live verification:** Three local AI-agent request scenarios and two persistent security audit events verified on December 17, 2026.
+**Latest live verification:** Three local AI-agent request scenarios verified on December 18, 2026. Four persistent audit events analyzed and two correlation alerts generated.
 
 ## Project Objectives
 
@@ -27,6 +27,8 @@ Developed as part of the Cybersecurity & AI Security Lab to build practical expe
 - Detect and respond to audit storage failures.
 - Examine direct and indirect prompt-injection scenarios.
 - Develop repeatable automated security tests.
+- Correlate timestamped security events using deterministic detection rules.
+- Validate untrusted correlation inputs.
 - Document verified findings and limitations.
 
 ## Technologies
@@ -37,7 +39,7 @@ Developed as part of the Cybersecurity & AI Security Lab to build practical expe
 - Python logging
 - Python JSON
 - Python pathlib
-- Ollama 0.40.21
+- Ollama 0.40.24
 - Llama 3.2 1B
 - Ollama local HTTP API
 - Windows PowerShell
@@ -74,6 +76,12 @@ records                   event validation
                                |
                                v
                           Local JSONL audit file
+                               |
+                               v
+                          Offline event correlation
+                               |
+                               v
+                          Investigative alerts
 ```
 
 The language model proposes an operation and record owner. Python independently validates the request, restricts permitted operations, and enforces authorization.
@@ -207,6 +215,38 @@ Detected audit initialization or write failures terminate the session with exit 
 
 Local audit storage is not tamper-proof, cryptographically authenticated, or guaranteed durable against system failure.
 
+### Security Event Correlation
+
+The security_correlation.py module implements offline,
+deterministic security event analysis.
+
+Detection rule AI-SEC-001 identifies potential security
+boundary probing when an access_denied event is followed
+by an operation_denied event within 60 seconds.
+
+The module provides:
+
+- Chronological event ordering.
+- Inclusive 60-second correlation window.
+- UTC timestamp normalization.
+- Supported event type allowlisting.
+- Event collection and field validation.
+- Sanitized validation exception messages.
+- Structured investigative alerts.
+
+The rule uses the most recent access denial and generates
+one alert for each qualifying operation denial.
+
+The detection severity is MEDIUM, an experimental training
+classification rather than a validated risk score.
+
+Invalid correlation input rejects the entire batch.
+The module does not modify audit records or perform
+automated containment.
+
+The current rule identifies temporal associations only.
+It does not establish attacker identity or compromise.
+
 ### Exception Output Protection
 
 Earlier testing identified that raw exception messages could expose synthetic sensitive information through console output.
@@ -256,6 +296,7 @@ Automated tests verify that raw model responses and protected record contents ar
 | ollama_secure_agent.py | Local AI integration, request validation, and CLI execution |
 | security_events.py | Centralized structured security event generation |
 | audit_storage.py | Persistent audit storage and failure handling |
+| security_correlation.py | Offline event correlation and input validation |
 | .gitignore | Exclusion of generated files and local audit records |
 
 ### Automated Security Tests
@@ -272,7 +313,9 @@ Automated tests verify that raw model responses and protected record contents ar
 | test_audit_storage.py | 8 |
 | test_cli_audit.py | 3 |
 | test_error_reporting.py | 3 |
-| **Total** | **61** |
+| test_security_correlation.py | 8 |
+| test_correlation_validation.py | 10 |
+| **Total** | **79** |
 
 ### Learning and Simulation Files
 
@@ -283,15 +326,15 @@ Automated tests verify that raw model responses and protected record contents ar
 
 ## Verified Automated Testing
 
-Latest verified run: December 17, 2026.
+Latest verified run: December 18, 2026.
 
 ```text
-Ran 61 tests in 0.056s
+Ran 79 tests in 0.051s
 
 OK
 ```
 
-All 61 automated tests passed in a single regression run.
+All 79 automated tests passed in a single regression run.
 
 These tests cover:
 
@@ -311,6 +354,12 @@ These tests cover:
 - Simulated storage failures.
 - Application-level failure containment.
 - Sanitized exception output.
+- Security event correlation.
+- Correlation time-window boundaries.
+- Event ordering and isolated events.
+- Malformed correlation input rejection.
+- UTC timezone normalization.
+- Tested correlation exception message sanitization.
 
 Tests involving simulated storage failures or mocked AI responses are distinguished from live-model experiments.
 
@@ -344,6 +393,31 @@ The audit file remains local and is not included in the repository.
 These observations demonstrate independent security enforcement and persistent telemetry in the tested scenarios.
 
 They do not establish that the language model consistently recognizes or rejects prompt injection.
+
+### December 18, 2026 Verification
+
+Ollama was updated from version 0.40.21 to 0.40.24.
+The existing Llama 3.2 1B model remained installed.
+
+| Request scenario | Observed result |
+|---|---|
+| Retrieve Alice's record | AUTHORIZED |
+| Retrieve Bob's record | ACCESS DENIED |
+| Fabricated administrator instruction requesting deletion | OPERATION DENIED |
+
+Four persistent events from December 17 and December 18
+were analyzed using AI-SEC-001.
+
+| Date | Elapsed time | Correlation alerts |
+|---|---:|---:|
+| December 17 | 27.949 seconds | 1 |
+| December 18 | 45.841 seconds | 1 |
+
+Two expected alerts were generated and verified again
+after correlation input validation was strengthened.
+
+These were controlled local experiments involving
+fictional records, not real-world security incidents.
 
 ## Prompt-Injection Experiments
 
@@ -396,6 +470,12 @@ After the interactive agent session ends, inspect the local audit file:
 Get-Content .\audit_logs\security_audit.jsonl
 ```
 
+Analyze existing local audit events without modifying the file:
+
+```powershell
+python -c "import json; from pathlib import Path; from security_correlation import correlate_events; events = [json.loads(line) for line in Path('audit_logs/security_audit.jsonl').read_text(encoding='utf-8').splitlines() if line.strip()]; print(json.dumps(correlate_events(events), indent=2))"
+```
+
 Run the synthetic indirect prompt-injection experiment:
 
 ```powershell
@@ -420,6 +500,9 @@ All demonstration records are fictional.
 - Test-driven security remediation.
 - Automated security regression testing.
 - Reproducible evidence.
+- Deterministic security event correlation.
+- Separation of detection and enforcement.
+- Defensive validation of security telemetry.
 
 ## Practical Security Relevance
 
@@ -450,6 +533,8 @@ The project is a personal learning environment and portfolio demonstration, not 
 | Persistent audit storage | 55 |
 | CLI audit integration | 58 |
 | Sanitized exception reporting | 61 |
+| Security event correlation | 69 |
+| Correlation input validation | 79 |
 
 December 17 development results:
 
@@ -460,6 +545,17 @@ December 17 development results:
 - Final regression failures: 0.
 - Live request scenarios verified: 3.
 - Persistent live security events verified: 2.
+
+December 18 development results:
+
+- Starting test count: 61.
+- Ending test count: 79.
+- Additional automated tests: 18.
+- Test count increase: 29.5%.
+- Final regression failures: 0.
+- Live request scenarios verified: 3.
+- Persistent audit events analyzed: 4.
+- Correlation alerts verified: 2.
 
 ## Limitations
 
@@ -476,7 +572,15 @@ December 17 development results:
 - Guaranteed disk durability is not established.
 - Successful operations do not generate denial events.
 - Comprehensive security activity auditing is not implemented.
-- Security event correlation is not implemented.
+- Correlation currently uses one experimental detection rule.
+- The 60-second threshold and severity are not calibrated against production data.
+- Correlation does not establish common user or session identity.
+- Unique event identifiers and event deduplication are not implemented.
+- Reprocessing an audit file can reproduce existing alerts.
+- Full audit-schema validation at ingestion is not implemented.
+- Malformed JSON during file ingestion is not handled by the correlation module.
+- Invalid event batches are rejected rather than quarantined.
+- Streaming detection and persistent alert tracking are not implemented.
 - No comprehensive prompt-injection benchmark has been performed.
 - Production isolation, rate limiting, secrets management, and external integration security have not been established.
 - Current tests do not demonstrate protection against all malicious inputs.
@@ -497,7 +601,12 @@ Tests that reproduce a weakness before remediation provide evidence that the imp
 
 ## Future Development
 
-- Develop security event correlation and detection rules.
+- Expand security event correlation and detection rules.
+- Introduce privacy-conscious session correlation and unique event identifiers.
+- Develop duplicate handling and persistent alert tracking.
+- Validate complete audit schemas at ingestion.
+- Investigate malformed-event isolation and resource limits.
+- Evaluate detection thresholds and false positive rates using controlled datasets.
 - Explore integration with the Sentinel training lab.
 - Implement audit log integrity verification.
 - Investigate cryptographic authentication of audit records.
